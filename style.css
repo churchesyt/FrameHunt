@@ -303,13 +303,18 @@ main > nav button[aria-pressed=true] {
   height: clamp(14rem, 60dvh, 41rem);
 }
 
-#stage > video,
-#stage > canvas {
+#media-layer,
+#media-layer > video,
+#media-layer > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+#media-layer {
+  pointer-events: none;
 }
 
 .player-panel {

@@ -263,7 +263,7 @@ const searchFrame = () => {
   prepared.catch(() => {});
   search.show([() => prepared], { prepared: true });
 };
-const resetZoom = gestures($('stage'), () => player.kind === 'video' ? $('video') : $('frame'), {
+const resetZoom = gestures($('stage'), () => $('media-layer'), {
   tap: action(() => { if (page === 'studio' && player.kind && !document.querySelector('dialog[open]')) return player.toggle(); }),
   double: action(delta => player.step(delta)),
   hold: action(searchFrame),

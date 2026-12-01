@@ -56,14 +56,24 @@ export class Player {
         if (video.seeking || (!video.paused && video.readyState < 3)) this.markProblem();
       }, 5000);
     });
-    for (const event of ['playing', 'seeked']) video.addEventListener(event, () => this.clearStall());
+    video.addEventListener('playing', () => {
+      this.clearStall();
+      if (this.kind === 'video') this.surface.hidden = true;
+    });
+    video.addEventListener('seeked', () => {
+      this.clearStall();
+      this.showPausedFrame();
+    });
     video.addEventListener('durationchange', () => {
       if (this.kind !== 'video' || !Number.isFinite(video.duration)) return;
       this.duration = video.duration;
       onChange();
     });
     video.addEventListener('play', onChange);
-    video.addEventListener('pause', onChange);
+    video.addEventListener('pause', () => {
+      this.showPausedFrame();
+      onChange();
+    });
     if (video.requestVideoFrameCallback) {
       const presented = (_, data) => {
         if (this.kind === 'video') {
@@ -76,6 +86,16 @@ export class Player {
       };
       video.requestVideoFrameCallback(presented);
     }
+  }
+  showPausedFrame() {
+    const { video, surface } = this;
+    if (this.kind !== 'video' || !video.paused || video.seeking || video.readyState < 2 ||
+        !video.videoWidth || !video.videoHeight) return false;
+    if (surface.width !== video.videoWidth) surface.width = video.videoWidth;
+    if (surface.height !== video.videoHeight) surface.height = video.videoHeight;
+    surface.getContext('2d').drawImage(video, 0, 0);
+    surface.hidden = false;
+    return true;
   }
   checkLoop() {
     const { video, a, b } = this;
@@ -110,7 +130,10 @@ export class Player {
       if (revision !== this.revision) return;
       await this.seek(position);
       await this.waitForSeek();
-      if (revision === this.revision) this.problem = false;
+      if (revision === this.revision) {
+        this.showPausedFrame();
+        this.problem = false;
+      }
     } finally {
       if (revision === this.revision) {
         this.recovering = false;
@@ -164,6 +187,7 @@ export class Player {
       this.kind = 'video';
       this.video.hidden = false;
       this.duration = this.video.duration;
+      this.showPausedFrame();
       this.onChange();
     } catch (error) {
       if (revision !== this.revision) return;
@@ -347,7 +371,7 @@ export class Player {
       } while (rendering !== this.rendering && this.kind && this.kind !== 'video');
       if (!this.kind || this.kind === 'video') throw new Error('El archivo cambió durante la captura.');
     }
-    const video = this.kind === 'video';
+    const video = this.kind === 'video' && !this.showPausedFrame();
     const source = video ? this.video : this.surface;
     const width = video ? source.videoWidth : source.width;
     const height = video ? source.videoHeight : source.height;
