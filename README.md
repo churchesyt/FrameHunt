@@ -111,6 +111,8 @@ git push origin v1.0.0
 
 El workflow **Android release** se ejecuta automáticamente. También puedes abrir **Actions → Android release → Run workflow** e indicar un tag existente. GitHub muestra el disparo manual cuando el flujo está en la rama predeterminada. Para versiones posteriores, incrementa `versionCode` y actualiza `versionName` en `android/app/build.gradle` antes de crear el tag.
 
+Si corregiste el workflow después de un intento fallido, sube el cambio a la rama predeterminada y usa **Run workflow** desde esa rama con el tag existente. Así GitHub ejecuta el flujo corregido y compila el código del tag.
+
 ### 4. Descarga y verifica
 
 Descarga `app-release.apk` desde **Releases → FrameHunt v1.0.0 → Assets**. El mismo archivo queda en **Actions → ejecución correspondiente → Artifacts**. Verifica el certificado con `apksigner` de Android SDK Build Tools:
