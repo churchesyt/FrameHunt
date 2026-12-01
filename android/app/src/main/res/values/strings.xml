@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FrameHunt</string>
+    <string name="title_activity_main">FrameHunt</string>
+    <string name="package_name">com.framehunt.app</string>
+    <string name="custom_url_scheme">com.framehunt.app</string>
+</resources>

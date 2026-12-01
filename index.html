@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#181022">
+<title>FrameHunt</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap top"><a href="#" class="brand"><img src="assets/icon-192.png" alt="">FrameHunt</a><button id="settings-open">Ajustes</button></div></header>
+<main class="wrap">
+<nav aria-label="Modos"><button id="video-mode" aria-pressed="true">Video/GIF</button><button id="images-mode" aria-pressed="false">Imágenes</button></nav>
+<section id="home">
+<h1>Encuentra el origen de una imagen</h1>
+<div class="drop" id="drop">
+<button id="open-video">Abrir video/GIF</button><button id="open-images">Agregar imágenes</button>
+<p>Arrastra tus archivos aquí o elígelos desde tu dispositivo.</p>
+</div>
+<div class="row"><button id="open-animation">Abrir APNG/WebP animado</button><button id="history-video">Historial de Video/GIF</button><button id="gallery-link">Galería</button><button id="paste">Pegar imagen</button></div>
+<p id="recent"></p>
+</section>
+<input id="video-input" type="file" accept="video/*,video/x-matroska,video/x-msvideo,image/gif" hidden>
+<input id="animation-input" type="file" accept="image/apng,image/png,image/webp,.apng" hidden>
+<input id="images-input" type="file" accept="image/*,.heic,.heif,.bmp" multiple hidden>
+<section id="studio" hidden>
+<div class="studio-header">
+  <div class="studio-nav"><button id="back-home">‹ Inicio</button><button id="replace-video">Abrir otro</button><button id="studio-history">Historial</button></div>
+  <h2 id="media-name"></h2>
+</div>
+<div id="stage" class="stage"><video id="video" playsinline hidden></video><canvas id="frame" hidden></canvas></div>
+<div class="player-view-actions">
+  <button id="toggle-controls" aria-controls="player-panel" hidden>Ocultar controles</button>
+  <button id="fullscreen" aria-pressed="false">Pantalla completa</button>
+</div>
+<div class="player-panel" id="player-panel">
+<div class="scrub"><img id="preview" alt="Vista previa del cuadro" hidden><input type="range" id="position" step="0.001" value="0" max="0" aria-label="Posición del video"></div>
+<div class="player-meta"><output id="counter"></output><select id="speed" aria-label="Velocidad de reproducción"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
+<div class="transport" role="group" aria-label="Controles de reproducción">
+<button data-position="start" aria-label="Ir al inicio">⏮</button><button data-step="-10">−10</button><button data-step="-1">−1</button>
+<button id="play" class="primary" aria-label="Reproducir">▶</button><button data-step="1">+1</button><button data-step="10">+10</button><button data-position="end" aria-label="Ir al final">⏭</button>
+</div>
+<div class="player-actions"><button id="capture">Capturar</button><button id="frame-search" class="primary">Buscar cuadro</button></div>
+<button id="recover-video" hidden>Recuperar video</button>
+<details class="player-tools"><summary>Bucle A–B y zoom</summary><div class="row"><button id="point-a">Marcar A</button><button id="point-b">Marcar B</button><button id="clear-loop">Quitar bucle</button><button id="reset-zoom">Restablecer zoom</button></div></details>
+<div id="export" class="row" hidden><button id="zip">Exportar cuadros ZIP</button><button id="zip-range">Exportar tramo A–B en ZIP</button><button id="animation-range">Exportar tramo A–B en APNG</button></div>
+</div>
+</section>
+<section id="library" hidden>
+<div class="studio-nav"><button id="library-back">‹ Volver</button><button id="library-switch">Historial</button></div>
+<div class="library-heading"><h2 id="library-title"></h2><span id="library-count"></span></div>
+<div class="library-import" id="library-import"><button class="primary" id="library-add">Agregar imágenes</button><button id="library-paste">Pegar imagen</button></div>
+<p id="import-status" role="status" hidden></p>
+<img id="import-preview" alt="" hidden>
+<div class="library-toolbar" id="library-toolbar" hidden>
+  <label id="tag-filter">Colección <select id="filter"><option value="">Todas</option></select></label>
+  <button id="select-mode">Seleccionar</button>
+  <details id="library-options"><summary aria-label="Opciones del historial">···</summary><button id="clear-library">Vaciar historial</button></details>
+</div>
+<div class="row" id="batch-tools" hidden><button id="select-all">Seleccionar todo</button><button id="search-selected" class="primary">Buscar seleccionadas</button><button id="delete-selected">Eliminar seleccionadas</button></div>
+<p id="empty" class="library-empty" hidden></p>
+<div id="grid" class="grid"></div>
+</section>
+</main>
+<dialog id="viewer"><div class="row section-title"><h2 id="viewer-title"></h2><button data-close="viewer">Cerrar</button></div>
+<div id="image-stage" class="stage"><canvas id="image-canvas"></canvas><div id="crop-box" hidden></div></div>
+<div class="row" id="crop-controls" hidden><label>Proporción <select id="ratio"><option value="0">Libre</option><option value="1">1:1</option><option value="1.3333333333">4:3</option><option value="1.7777777778">16:9</option></select></label><button id="apply-crop">Guardar recorte</button><button id="search-crop">Buscar recorte</button><button id="cancel-crop">Cancelar</button></div>
+<div class="row"><button id="image-search" class="primary">Buscar</button><button id="crop">Recortar</button><button id="rotate">Rotar</button><button id="flip">Voltear</button><button id="image-share">Compartir</button><button id="image-save">Guardar</button><button id="image-transfer"></button><button id="image-delete">Eliminar</button></div>
+<label id="tag-control">Colección o etiqueta <input id="image-tag" maxlength="80"></label>
+</dialog>
+<dialog id="search-sheet" class="sheet"><div class="row section-title"><h2>Buscar imagen</h2><button data-close="search-sheet">Cerrar</button></div><p>El motor que elijas recibirá una copia de la imagen.</p><div id="engines" class="engine-grid"></div><p id="progress" role="status"></p><div id="results"></div><div class="row"><button id="cancel-search" hidden>Cancelar lote</button><button id="next-search" hidden>Continuar</button></div></dialog>
+<dialog id="settings"><div class="row section-title"><h2>Ajustes</h2><button data-close="settings">Cerrar</button></div><form id="settings-form">
+<label>Tema <select name="theme"><option value="dark">Oscuro</option><option value="light">Claro</option></select></label>
+<label>Motor predeterminado <select name="engine"></select></label>
+<label>Formato de captura <select name="format"><option value="image/png">PNG</option><option value="image/webp">WebP</option></select></label>
+<label>Calidad WebP <input name="quality" type="number" min=".1" max="1" step=".01" required></label>
+<label>Límite Video/GIF (MiB) <input name="videoLimit" type="number" min="1" max="4096" required></label>
+<label>Límite Imágenes (MiB) <input name="imageLimit" type="number" min="1" max="4096" required></label>
+<label>API key de SauceNAO <input name="sauceKey" type="password" autocomplete="off"></label>
+<button class="primary">Guardar ajustes</button>
+</form></dialog>
+<div id="toast" hidden><span id="message" role="status"></span><button id="undo" hidden>Deshacer</button></div>
+</body></html>

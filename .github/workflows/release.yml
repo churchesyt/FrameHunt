@@ -1,0 +1,109 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag existente que se publicará (por ejemplo, v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.value }}
+    steps:
+      - name: Validar el tag
+        id: tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error::Usa un tag válido que empiece por v."
+            exit 1
+          fi
+          echo "value=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.value }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Instalar herramientas de Android
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
+
+      - name: Compilar y sincronizar la app
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Generar y verificar APK firmado
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Falta el secreto KEYSTORE_BASE64}"
+          : "${KEYSTORE_PASSWORD:?Falta el secreto KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?Falta el secreto KEY_ALIAS}"
+          : "${KEY_PASSWORD:?Falta el secreto KEY_PASSWORD}"
+          umask 077
+          KEYSTORE_PATH="$(mktemp --suffix=.jks "$RUNNER_TEMP/framehunt-release.XXXXXX")"
+          trap 'rm -f -- "$KEYSTORE_PATH"' EXIT
+          export KEYSTORE_PATH
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          unset KEYSTORE_BASE64
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrameHunt-${{ steps.tag.outputs.value }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FrameHunt-${{ needs.build.outputs.tag }}
+          path: release
+
+      - name: Publicar en GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          gh release create "$RELEASE_TAG" "release/app-release.apk#FrameHunt APK" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "FrameHunt $RELEASE_TAG" --generate-notes
+

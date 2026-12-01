@@ -1,0 +1,32 @@
+{
+  "name": "framehunt",
+  "version": "1.0.0",
+  "description": "Reproductor cuadro a cuadro y búsqueda inversa de imágenes",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/churchesyt/FrameHunt.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/churchesyt/FrameHunt/issues"
+  },
+  "homepage": "https://github.com/churchesyt/FrameHunt#readme",
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "fflate": "^0.8.3",
+    "gifuct-js": "^2.1.2",
+    "mediabunny": "^1.66.5",
+    "upng-js": "^2.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "esbuild": "^0.28.2"
+  }
+}
