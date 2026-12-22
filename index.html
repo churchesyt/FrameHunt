@@ -71,7 +71,7 @@
 <div class="row"><button id="image-search" class="primary">Buscar</button><button id="crop">Recortar</button><button id="rotate">Rotar</button><button id="flip">Voltear</button><button id="image-share">Compartir</button><button id="image-save">Guardar</button><button id="image-transfer"></button><button id="image-delete">Eliminar</button></div>
 <label id="tag-control">Colección o etiqueta <input id="image-tag" maxlength="80"></label>
 </dialog>
-<dialog id="search-sheet" class="sheet"><div class="row section-title"><h2>Buscar imagen</h2><button data-close="search-sheet">Cerrar</button></div><p>El motor que elijas recibirá una copia de la imagen.</p><div id="engines" class="engine-grid"></div><p id="progress" role="status"></p><div id="results"></div><div class="row"><button id="cancel-search" hidden>Cancelar lote</button><button id="next-search" hidden>Continuar</button></div></dialog>
+<dialog id="search-sheet" class="sheet"><div class="row section-title"><h2>Buscar imagen</h2><button data-close="search-sheet">Cerrar</button></div><p id="progress" role="status"></p><div id="results"></div><div class="row"><button id="other-engines" aria-controls="engines" aria-expanded="false" hidden>No encontré la imagen · Otros motores</button><button id="cancel-search" hidden>Cancelar lote</button><button id="next-search" hidden>Continuar</button></div><div id="engines" class="engine-grid" hidden></div></dialog>
 <dialog id="settings"><div class="row section-title"><h2>Ajustes</h2><button data-close="settings">Cerrar</button></div><form id="settings-form">
 <label>Tema <select name="theme"><option value="dark">Oscuro</option><option value="light">Claro</option></select></label>
 <label>Motor predeterminado <select name="engine"></select></label>

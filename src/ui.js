@@ -466,8 +466,8 @@ async function retainCrop() {
   return blob;
 }
 click('apply-crop', async () => { await retainCrop(); toast('Recorte guardado en Imágenes.'); });
-click('search-crop', async () => { const crop = await retainCrop(); search.show([() => crop]); });
-click('image-search', async () => { const blob = await viewer.current(); search.show([() => blob]); });
+click('search-crop', () => search.show([() => retainCrop()]));
+click('image-search', () => search.show([() => viewer.current()]));
 click('image-share', async () => { const blob = await viewer.current(); await share(blob, filename(viewer.entry.name, blob)); });
 click('image-save', async () => { const blob = await viewer.current(); await save(blob, filename(viewer.entry.name, blob)); });
 click('image-transfer', async () => {

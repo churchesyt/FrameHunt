@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { resize, saveFile, time } from './media.js';
-import { settings, update } from './settings.js';
+import { settings } from './settings.js';
 
 export const native = Capacitor.isNativePlatform();
 export const bridge = registerPlugin('FrameShare');
@@ -72,6 +72,7 @@ export class Search {
     }
     $('next-search').onclick = () => this.run();
     $('cancel-search').onclick = () => this.stop();
+    $('other-engines').onclick = () => this.showEngines();
     this.dialog.addEventListener('close', () => { if (!this.dialog.open) this.stop(); });
   }
   show(loaders, { prepared = false } = {}) {
@@ -85,10 +86,19 @@ export class Search {
     }
     this.loaders = loaders;
     this.prepared = prepared;
+    this.$('engines').hidden = true;
+    this.$('other-engines').setAttribute('aria-expanded', 'false');
     this.$('results').replaceChildren();
     this.$('progress').textContent = loaders.length > 1 ? loaders.length + ' imágenes seleccionadas' : '';
     for (const button of this.$('engines').children) button.setAttribute('aria-pressed', String(button.dataset.engine === settings.engine));
     if (!this.dialog.open) this.dialog.showModal();
+    const preferred = engines.some(engine => engine.id === settings.engine) || settings.engine === 'all' ? settings.engine : 'lens';
+    this.start(preferred);
+  }
+  showEngines() {
+    this.$('engines').hidden = false;
+    this.$('other-engines').hidden = true;
+    this.$('other-engines').setAttribute('aria-expanded', 'true');
   }
   stop() {
     this.controller?.abort();
@@ -96,13 +106,14 @@ export class Search {
     this.$('next-search').hidden = true;
     this.$('cancel-search').hidden = true;
     for (const button of this.$('engines').children) button.disabled = false;
+    this.$('other-engines').hidden = !this.$('engines').hidden;
   }
   start(id) {
     if (!this.loaders?.length || this.controller) return;
-    update({ engine: id });
     this.id = id;
     this.index = 0;
     this.controller = new AbortController();
+    this.$('other-engines').hidden = true;
     for (const button of this.$('engines').children) {
       button.disabled = true;
       button.setAttribute('aria-pressed', String(button.dataset.engine === id));
@@ -126,7 +137,8 @@ export class Search {
       if (!blob) throw new Error('La imagen original ya no está disponible.');
       const image = this.prepared ? blob : await resize(blob);
       signal.throwIfAborted();
-      $('progress').textContent = 'Imagen ' + (this.index + 1) + ' de ' + this.loaders.length +
+      $('progress').textContent = (this.id === 'all' ? 'Todos los motores' : chosen[0].name) +
+        ' · Imagen ' + (this.index + 1) + ' de ' + this.loaders.length +
         (this.id === 'all' ? ' · El navegador puede bloquear algunas pestañas.' : '');
       let encoded;
       const encodeOnce = () => encoded ??= dataURL(image);
@@ -183,6 +195,7 @@ export class Search {
         } catch (error) {
           if (signal.aborted) return;
           this.fallback(engine, image, error.message);
+          if (this.id !== 'all') this.showEngines();
         }
       }
     } catch (error) {
@@ -270,7 +283,11 @@ export class Search {
     if (!response.ok) throw new Error('trace.moe respondió con HTTP ' + response.status);
     const { result, error } = await response.json();
     if (error) throw new Error(error);
-    if (!result?.length) return this.line('trace.moe · Sin coincidencias');
+    if (!result?.length) {
+      this.line('trace.moe · Sin coincidencias');
+      this.showEngines();
+      return;
+    }
     for (const hit of result.slice(0, 5)) {
       const title = hit.anilist?.title?.romaji || hit.filename;
       this.line(title + ' · Episodio ' + (hit.episode ?? '—') + ' · ' + time(hit.from) + ' · ' + Math.round(hit.similarity * 100) + '%');
