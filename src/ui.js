@@ -158,20 +158,21 @@ async function openMedia(file) {
     throw new Error(error.message + (/\.(mkv|avi|mov)$/i.test(file.name) ? ' Puedes convertirlo a MP4 H.264.' : ''));
   }
 }
-async function addImages(files) {
-  const added = [], failed = [];
-  const navigation = page !== 'library' || mode !== 'images' ? pageTo('images', 'library') : null;
+async function addImages(files, total, failed) {
+  const added = [], batch = {};
+  let navigation, count = 0;
   const preview = $('import-preview');
   let previewSrc;
   const status = $('import-status');
-  status.hidden = false;
   try {
-    for (const [index, file] of files.entries()) {
-      status.textContent = 'Agregando imagen ' + (index + 1) + ' de ' + files.length + '…';
+    for await (const file of files) {
+      if (++count === 1 && (page !== 'library' || mode !== 'images')) navigation = pageTo('images', 'library');
+      status.hidden = false;
+      status.textContent = 'Agregando imagen ' + count + ' de ' + total + '…';
       try {
         if (!imageFile(file)) throw new Error();
         await history.add('images', file, { name: file.name, kind: 'image' }, undefined, {
-          deferTrim: true,
+          batch,
           onThumbnail(thumb) {
             if (previewSrc) URL.revokeObjectURL(previewSrc);
             previewSrc = URL.createObjectURL(thumb);
@@ -198,19 +199,34 @@ async function addImages(files) {
   }
   if (failed.length) toast('No se pudieron agregar: ' + failed.join(', ') + '. Verifica el formato o el almacenamiento.');
 }
-function importFiles(files, hint) {
+function importFiles(files, hint, read = file => file) {
   const pending = importQueue.then(async () => {
-    const videos = [], images = [];
-    for (const file of files) {
-      if (videoFile(file) || (hint !== 'images' && await isAnimated(file))) videos.push(file);
-      else if (imageFile(file)) images.push(file);
+    let video, skipped = false;
+    const failed = [];
+    async function* images() {
+      for (const item of files) {
+        try {
+          if (read === nativeFile && video && videoFile(item)) {
+            await bridge.release({ path: item.path });
+            skipped = true;
+            continue;
+          }
+          const file = await read(item);
+          if (videoFile(file) || (hint !== 'images' && await isAnimated(file))) {
+            if (video) {
+              temporary.get(file)?.();
+              skipped = true;
+            } else video = file;
+          } else if (imageFile(file)) yield file;
+          else failed.push(file.name);
+        } catch { failed.push(item.name); }
+      }
     }
-    if (images.length) await addImages(images);
-    if (videos.length) {
-      await openMedia(videos[0]);
-      if (videos.length > 1) toast('Se abrió el primer video del envío.');
+    await addImages(images(), files.length, failed);
+    if (video) {
+      await openMedia(video);
+      if (skipped && !failed.length) toast('Se abrió el primer video del envío.');
     }
-    if (!videos.length && !images.length && files.length) toast('Formato de archivo no compatible.');
   });
   importQueue = pending.catch(() => {});
   return pending;
@@ -348,11 +364,12 @@ function renderSelection() {
 }
 async function renderLibrary() {
   if (page !== 'library') return;
-  releaseThumbs();
-  const revision = gridRevision;
+  const revision = ++gridRevision;
   const store = mode;
   const list = await history.entries(store);
   if (revision !== gridRevision) return;
+  const scroll = window.scrollY;
+  releaseThumbs();
   const gallery = store === 'images' && libraryView === 'gallery';
   $('library-title').textContent = store === 'video' ? 'Historial de Video/GIF' : gallery ? 'Galería' : 'Historial de Imágenes';
   $('library-switch').hidden = $('library-import').hidden = $('tag-filter').hidden = store !== 'images';
@@ -400,6 +417,7 @@ async function renderLibrary() {
     $('grid').append(card);
   }
   renderSelection();
+  window.scrollTo({ top: scroll, behavior: 'instant' });
 }
 click('select-mode', () => { selectionMode = !selectionMode; selected.clear(); renderSelection(); });
 click('select-all', () => { for (const entry of visible) selected.add(entry.id); renderSelection(); });
@@ -574,22 +592,8 @@ async function inbox() {
   if (native) {
     const drain = action(async (event) => {
       const { files } = await bridge.inbox();
-      const incoming = [];
-      let hasVideo = false, skipped = false, failed = false;
-      for (const item of files) {
-        if (videoFile(item) && hasVideo) {
-          skipped = true;
-          await bridge.release({ path: item.path });
-          continue;
-        }
-        try {
-          incoming.push(await nativeFile(item));
-          hasVideo ||= videoFile(item);
-        } catch { failed = true; }
-      }
-      await importFiles(incoming);
-      if (event?.errors?.length || failed) toast('No se pudo leer uno de los archivos compartidos.');
-      else if (skipped) toast('Se abrió el primer video del envío.');
+      await importFiles(files, undefined, nativeFile);
+      if (event?.errors?.length) toast('No se pudo leer uno de los archivos compartidos.');
     });
     await bridge.addListener('incoming', drain);
     await drain();
