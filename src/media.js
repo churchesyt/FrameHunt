@@ -13,20 +13,23 @@ export async function readImage(blob) {
     return image;
   } finally { URL.revokeObjectURL(url); }
 }
-export async function resize(blob, max = 1600, type = 'image/jpeg') {
+export async function resize(blob, max = 1600, type = 'image/jpeg', { software = false } = {}) {
   const image = await readImage(blob);
-  return encodeScaled(image, max, type, 0.88);
-}
-function encodeScaled(image, max, type, quality) {
   const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
   const output = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
-  const ctx = output.getContext('2d');
-  if (type === 'image/jpeg') {
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, output.width, output.height);
+  try {
+    const ctx = output.getContext('2d', { willReadFrequently: software });
+    if (type === 'image/jpeg') {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, output.width, output.height);
+    }
+    ctx.drawImage(image, 0, 0, output.width, output.height);
+    image.removeAttribute('src');
+    return await encode(output, type, 0.88);
+  } finally {
+    image.removeAttribute('src');
+    output.width = output.height = 0;
   }
-  ctx.drawImage(image, 0, 0, output.width, output.height);
-  return encode(output, type, quality);
 }
 export function saveFile(blob, name) {
   const url = URL.createObjectURL(blob);

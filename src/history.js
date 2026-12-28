@@ -61,10 +61,18 @@ export const clear = mode => write(async () => {
 });
 export const tag = (mode, entry, label) => write(() => query(mode, store => store.put({ ...entry, label }), 'readwrite'));
 export async function add(mode, blob, details = {}, existing, { onThumbnail, batch } = {}) {
-  const thumb = existing?.thumb || await resize(blob, 320, mode === 'images' ? 'image/jpeg' : 'image/webp');
-  onThumbnail?.(thumb);
+  let thumb = existing?.thumb;
+  if (!existing) {
+    try {
+      thumb = await resize(blob, 320, mode === 'images' ? 'image/jpeg' : 'image/webp', { software: mode === 'images' });
+    } catch (error) {
+      if (mode !== 'images') throw error;
+      console.warn('FrameHunt: miniatura de galería omitida', error.name);
+    }
+  }
+  if (thumb) onThumbnail?.(thumb);
   return write(async () => {
-    const entry = existing || { ...details, id: crypto.randomUUID(), date: Date.now(), size: blob.size + thumb.size, thumb, type: blob.type };
+    const entry = existing || { ...details, id: crypto.randomUUID(), date: Date.now(), size: blob.size + (thumb?.size ?? 0), thumb, type: blob.type };
     if (batch) {
       if (entry.size > limitFor(mode)) throw new Error('La imagen supera el límite de almacenamiento de la galería.');
       if (batch.bytes === undefined || batch.bytes + entry.size > limitFor(mode)) {

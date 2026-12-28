@@ -181,7 +181,10 @@ async function addImages(files, total, failed) {
           }
         });
         added.push(file.name);
-      } catch { failed.push(file.name); }
+      } catch (error) {
+        console.warn('FrameHunt: error al guardar imagen de galería', error.name);
+        failed.push(file.name);
+      }
     }
   } finally {
     try {
@@ -405,9 +408,13 @@ async function renderLibrary() {
     };
     thumb.oncontextmenu = event => event.preventDefault();
     thumb.onpointerup = thumb.onpointerleave = thumb.onpointercancel = () => clearTimeout(hold);
-    const url = URL.createObjectURL(entry.thumb);
-    thumbURLs.push(url);
-    thumb.append(Object.assign(document.createElement('img'), { src: url, loading: 'lazy', alt: '' }));
+    if (entry.thumb) {
+      const url = URL.createObjectURL(entry.thumb);
+      thumbURLs.push(url);
+      thumb.append(Object.assign(document.createElement('img'), { src: url, loading: 'lazy', alt: '' }));
+    } else {
+      thumb.textContent = 'Sin vista previa';
+    }
     const title = Object.assign(document.createElement('strong'), { textContent: entry.name });
     const origin = entry.kind === 'frame' ? ' · ' + time(entry.position) + ' · Cuadro ' + (entry.frame ?? '—') : entry.kind === 'crop' ? ' · Recorte' : '';
     const info = Object.assign(document.createElement('div'), { className: 'meta', textContent: date.format(entry.date) + origin + (entry.label ? ' · ' + entry.label : '') });
